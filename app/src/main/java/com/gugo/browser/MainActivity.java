@@ -9,6 +9,8 @@ import android.view.inputmethod.EditorInfo;
 import android.webkit.*;
 import android.widget.*;
 import org.json.JSONTokener;
+import org.json.JSONObject;
+import java.util.Iterator;
 
 public class MainActivity extends Activity {
     static { System.loadLibrary("gugo"); }
@@ -94,25 +96,57 @@ public class MainActivity extends Activity {
     }
 
     private void viewSource() {
-        web.evaluateJavascript("document.documentElement.outerHTML", json -> {
-            String html;
-            try { html = String.valueOf(new JSONTokener(json).nextValue()); }
-            catch (Exception e) { html = "Không đọc được HTML"; }
-            final String full = html.replace("><", ">\n<");
+        // Lấy HTML của DOM hiện tại, cộng thêm nội dung mọi <script src> và
+        // <link rel="stylesheet"> mà trang đang dùng, để xem "sâu" hơn thay vì
+        // chỉ thấy khung DOM cơ bản.
+        String js = "(async function(){"
+            + "  function abs(u){ try { return new URL(u, location.href).href; } catch(e){ return u; } }"
+            + "  var urls = Array.from(document.querySelectorAll('script[src]')).map(function(s){return abs(s.getAttribute('src'));})"
+            + "    .concat(Array.from(document.querySelectorAll('link[rel=\"stylesheet\"]')).map(function(l){return abs(l.getAttribute('href'));}));"
+            + "  var out = {'__html__': document.documentElement.outerHTML};"
+            + "  for (var i=0;i<urls.length;i++){"
+            + "    var u = urls[i];"
+            + "    try { var r = await fetch(u); out[u] = await r.text(); }"
+            + "    catch(e){ out[u] = '(Không tải được: ' + e + ')'; }"
+            + "  }"
+            + "  return JSON.stringify(out);"
+            + "})()";
+
+        web.evaluateJavascript(js, raw -> {
+            String combined;
+            try {
+                String jsonStr = String.valueOf(new JSONTokener(raw).nextValue());
+                JSONObject obj = new JSONObject(jsonStr);
+                StringBuilder sb = new StringBuilder();
+                Object html = obj.opt("__html__");
+                sb.append("===== HTML (DOM đã render) =====\n");
+                sb.append(html == null ? "" : html.toString().replace("><", ">\n<"));
+                Iterator<String> keys = obj.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    if (k.equals("__html__")) continue;
+                    sb.append("\n\n===== ").append(k).append(" =====\n");
+                    sb.append(obj.optString(k));
+                }
+                combined = sb.toString();
+            } catch (Exception e) {
+                combined = "Không đọc được dữ liệu trang";
+            }
+            final String full = combined;
             TextView t = new TextView(this);
             t.setTypeface(Typeface.MONOSPACE);
             t.setTextSize(11);
             t.setTextIsSelectable(true);
             t.setPadding(24, 24, 24, 24);
-            t.setText(full.length() > 200000 ? full.substring(0, 200000) + "\n... (cắt bớt)" : full);
+            t.setText(full.length() > 300000 ? full.substring(0, 300000) + "\n... (cắt bớt)" : full);
             ScrollView sv = new ScrollView(this);
             sv.addView(t);
-            new AlertDialog.Builder(this).setTitle("HTML của trang").setView(sv)
+            new AlertDialog.Builder(this).setTitle("Mã nguồn trang (HTML + JS/CSS liên kết)").setView(sv)
                 .setPositiveButton("Đóng", null)
                 .setNeutralButton("Copy", (d, w) -> {
-                    String c = full.length() > 200000 ? full.substring(0, 200000) : full;
+                    String c = full.length() > 300000 ? full.substring(0, 300000) : full;
                     ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                        .setPrimaryClip(ClipData.newPlainText("html", c));
+                        .setPrimaryClip(ClipData.newPlainText("source", c));
                 }).show();
         });
     }
