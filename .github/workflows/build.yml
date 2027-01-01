@@ -144,7 +144,6 @@ jobs:
           import android.opengl.GLSurfaceView;
           import android.os.Bundle;
           import android.provider.OpenableColumns;
-          import android.text.InputType;
           import android.view.Gravity;
           import android.view.MotionEvent;
           import android.view.View;
@@ -350,7 +349,8 @@ jobs:
                               if(idx >= 0) name = c.getString(idx);
                           }
                       }
-                      File out = new File(getFilesDir(), name);
+                      final String finalName = name;
+                      final File out = new File(getFilesDir(), finalName);
                       try(InputStream in = getContentResolver().openInputStream(uri);
                           FileOutputStream fos = new FileOutputStream(out)){
                           byte[] buf = new byte[65536]; int n;
@@ -365,7 +365,7 @@ jobs:
                       row.setPadding(8, 8, 8, 8);
 
                       TextView tv = new TextView(this);
-                      tv.setText("● " + name + "\n  " + out.length() + " bytes");
+                      tv.setText("● " + finalName + "\n  " + out.length() + " bytes");
                       tv.setTextColor(0xFFFFFFFF);
                       tv.setTextSize(12);
                       tv.setTypeface(Typeface.MONOSPACE);
@@ -377,12 +377,12 @@ jobs:
                       openBtn.setOnClickListener(v -> {
                           currentApk = out.getAbsolutePath();
                           nativeSetApk(currentApk);
-                          statusText.setText("AXIOM STUDIO — " + name);
+                          statusText.setText("AXIOM STUDIO — " + finalName);
                       });
                       row.addView(openBtn);
 
                       projectList.addView(row);
-                      statusText.setText("AXIOM STUDIO — " + name);
+                      statusText.setText("AXIOM STUDIO — " + finalName);
                   }
               }
 
