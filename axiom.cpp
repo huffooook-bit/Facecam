@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
+#include <cstdlib>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -20,8 +21,8 @@
 
 struct ZipEntry {
     std::string name;
-    uint32_t comp_size{}, uncomp_size{}, crc{}, lho{};
-    uint16_t method{};
+    uint32_t comp_size=0, uncomp_size=0, crc=0, lho=0;
+    uint16_t method=0;
 };
 
 struct Apk {
@@ -35,10 +36,10 @@ struct Apk {
         std::ifstream f(path, std::ios::binary);
         if(!f) return false;
         f.seekg(0, std::ios::end);
-        size_t sz = f.tellg();
-        if(sz == (size_t)-1 || sz < 22) return false;
+        std::streamoff sz = f.tellg();
+        if(sz <= 22) return false;
         f.seekg(0);
-        raw.resize(sz);
+        raw.resize((size_t)sz);
         f.read((char*)raw.data(), sz);
         return parse_cd();
     }
@@ -56,7 +57,7 @@ struct Apk {
         size_t p = off;
         for(uint16_t i = 0; i < total && p + 46 < raw.size(); ++i){
             if(memcmp(raw.data() + p, CD, 4)) break;
-            ZipEntry e{};
+            ZipEntry e;
             e.method      = r16(raw.data() + p + 10);
             e.crc         = r32(raw.data() + p + 16);
             e.comp_size   = r32(raw.data() + p + 20);
@@ -101,13 +102,14 @@ struct Apk {
 
     std::vector<ZipEntry> so_files() const {
         std::vector<ZipEntry> v;
-        for(auto& [k, e] : entries)
-            if(k.size() > 3 && k.substr(k.size() - 3) == ".so") v.push_back(e);
+        for(const auto& kv : entries){
+            const std::string& k = kv.first;
+            if(k.size() > 3 && k.substr(k.size() - 3) == ".so") v.push_back(kv.second);
+        }
         return v;
     }
 };
 
-// ─── Dò ELF ẩn / bóc header giả / XOR 1-byte ───
 static std::vector<uint8_t> try_xor_brute(const std::vector<uint8_t>& data, size_t start){
     for(int key = 1; key < 256; ++key){
         if(start + 4 > data.size()) break;
@@ -256,4 +258,192 @@ static GLuint g_prog = 0;
 
 static const char* VS_SRC = R"(#version 300 es
 layout(location=0) in vec3 aP;
-layout(location=1) in vec3 a
+layout(location=1) in vec3 aC;
+uniform mat4 uMVP;
+out vec3 vC;
+void main(){ gl_Position = uMVP * vec4(aP,1.0); vC = aC; })";
+
+static const char* FS_SRC = R"(#version 300 es
+precision mediump float;
+in vec3 vC;
+out vec4 F;
+void main(){ F = vec4(vC, 1.0); })";
+
+static GLuint compile_sh(GLenum t, const char* s){
+    GLuint sh = glCreateShader(t);
+    glShaderSource(sh, 1, &s, nullptr);
+    glCompileShader(sh);
+    return sh;
+}
+
+static void rebuild_mesh(){
+    g_mesh.v.clear();
+    g_mesh.i.clear();
+    if(!g_so_bytes.empty()){
+        size_t n = std::min<size_t>(g_so_bytes.size(), 8192);
+        int bars = 48;
+        for(int b = 0; b < bars; ++b){
+            float acc = 0; size_t cnt = 0;
+            for(size_t i = b; i < n; i += bars){ acc += g_so_bytes[i]; ++cnt; }
+            float v = cnt ? (acc / cnt) / 255.0f : 0.0f;
+            float x0 = (float)b / bars * 2 - 1;
+            float x1 = (float)(b + 1) / bars * 2 - 1;
+            float h  = v * 2.0f;
+            float z  = g_mode == 0 ? -0.5f : 0.0f;
+            Vtx a{x0, 0, z, 0.9f, 0.2f, 0.4f + v};
+            Vtx c{x0, h, z, 0.9f, 0.2f, 0.4f + v};
+            Vtx d{x1, h, z, 0.4f, 0.3f, 1.0f - v};
+            Vtx e{x1, 0, z, 0.4f, 0.3f, 1.0f - v};
+            uint32_t base = (uint32_t)g_mesh.v.size();
+            g_mesh.v.insert(g_mesh.v.end(), {a,c,d,e});
+            g_mesh.i.insert(g_mesh.i.end(), {base,base+1,base+2, base,base+2,base+3});
+        }
+    }
+    if(!g_mesh.vao) glGenVertexArrays(1, &g_mesh.vao);
+    if(!g_mesh.vbo) glGenBuffers(1, &g_mesh.vbo);
+    if(!g_mesh.ebo) glGenBuffers(1, &g_mesh.ebo);
+    glBindVertexArray(g_mesh.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_mesh.vbo);
+    glBufferData(GL_ARRAY_BUFFER, g_mesh.v.size() * sizeof(Vtx), g_mesh.v.data(), GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_mesh.ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, g_mesh.i.size() * sizeof(uint32_t), g_mesh.i.data(), GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vtx), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vtx), (void*)(3 * sizeof(float)));
+    glBindVertexArray(0);
+}
+
+extern "C" {
+
+JNIEXPORT void JNICALL
+Java_com_axiom_studio_MainActivity_nativeInit(JNIEnv*, jobject){ LOGI("nativeInit"); }
+
+JNIEXPORT void JNICALL
+Java_com_axiom_studio_MainActivity_nativeSetApk(JNIEnv* env, jobject, jstring jpath){
+    const char* cpath = env->GetStringUTFChars(jpath, nullptr);
+    std::string path(cpath);
+    env->ReleaseStringUTFChars(jpath, cpath);
+
+    if(!g_apk.load(path)){ LOGE("apk load failed"); return; }
+    auto sos = g_apk.so_files();
+    if(sos.empty()){ LOGE("no .so files"); return; }
+
+    auto best = *std::max_element(sos.begin(), sos.end(),
+        [](const ZipEntry& a, const ZipEntry& b){ return a.uncomp_size < b.uncomp_size; });
+
+    g_so_name = best.name;
+    g_apk.extract(best, g_so_bytes);
+    g_so_bytes = unwrap_elf(g_so_bytes);
+    g_elf.parse(g_so_bytes);
+    rebuild_mesh();
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_axiom_studio_MainActivity_nativeDisasm(JNIEnv* env, jobject, jint offset, jint count){
+    std::ostringstream os;
+    if(g_so_bytes.empty()) return env->NewStringUTF("no apk loaded");
+
+    os << "== ELF: " << g_so_name << " ==\n";
+    os << "== Size: " << g_so_bytes.size() << " bytes ==\n";
+    os << "== .text @ 0x" << std::hex << g_elf.text_off
+       << " size 0x" << g_elf.text_size << std::dec << " ==\n\n";
+
+    size_t base = (size_t)offset;
+    if(g_elf.text_off && g_elf.text_size && base < g_elf.text_off) base = g_elf.text_off;
+    if(base + (size_t)count * 4 > g_so_bytes.size()) count = (jint)((g_so_bytes.size() - base) / 4);
+
+    for(int i = 0; i < count; ++i){
+        size_t pos = base + (size_t)i * 4;
+        if(pos + 4 > g_so_bytes.size()) break;
+        uint32_t ins = *(uint32_t*)(g_so_bytes.data() + pos);
+        char line[256];
+        snprintf(line, sizeof(line), "%08zx:  %08x    %s\n", pos, ins, disasm_arm64(ins).c_str());
+        os << line;
+    }
+    return env->NewStringUTF(os.str().c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_axiom_studio_MainActivity_nativeApplyPatch(JNIEnv*, jobject, jint offset, jint newByte){
+    if(offset >= 0 && (size_t)offset < g_so_bytes.size()){
+        g_so_bytes[offset] = (uint8_t)newByte;
+        rebuild_mesh();
+    }
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_axiom_studio_MainActivity_nativeGetSymbols(JNIEnv* env, jobject){
+    std::ostringstream os;
+    if(g_elf.symbols.empty()) return env->NewStringUTF("no symbols found");
+    os << "== " << g_so_name << " symbols (" << g_elf.symbols.size() << ") ==\n\n";
+    for(auto& s : g_elf.symbols){
+        char buf[256];
+        snprintf(buf, sizeof(buf), "0x%016llx  %s\n",
+                 (unsigned long long)s.second, s.first.c_str());
+        os << buf;
+    }
+    return env->NewStringUTF(os.str().c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_axiom_studio_MainActivity_nativeSetMode(JNIEnv*, jobject, jint mode){
+    g_mode = (int)mode;
+    rebuild_mesh();
+}
+
+JNIEXPORT void JNICALL
+Java_com_axiom_studio_MainActivity_nativeRotate(JNIEnv*, jobject, jfloat dx, jfloat dy){
+    g_rotX += dy * 0.01f;
+    g_rotY += dx * 0.01f;
+}
+
+JNIEXPORT void JNICALL
+Java_com_axiom_studio_MainActivity_nativeScale(JNIEnv*, jobject, jfloat s){
+    g_scale = std::max(0.1f, std::min(10.0f, g_scale * s));
+}
+
+JNIEXPORT void JNICALL
+Java_org_axiom_NativeGL_onSurfaceCreated(JNIEnv*, jclass){
+    g_prog = glCreateProgram();
+    glAttachShader(g_prog, compile_sh(GL_VERTEX_SHADER, VS_SRC));
+    glAttachShader(g_prog, compile_sh(GL_FRAGMENT_SHADER, FS_SRC));
+    glLinkProgram(g_prog);
+    glEnable(GL_DEPTH_TEST);
+    rebuild_mesh();
+}
+
+JNIEXPORT void JNICALL
+Java_org_axiom_NativeGL_onSurfaceChanged(JNIEnv*, jclass, jint w, jint h){
+    g_w = w; g_h = h;
+    glViewport(0, 0, w, h);
+}
+
+JNIEXPORT void JNICALL
+Java_org_axiom_NativeGL_onDrawFrame(JNIEnv*, jclass){
+    glClearColor(0.05f, 0.05f, 0.08f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if(!g_prog) return;
+    glUseProgram(g_prog);
+
+    float cx = cos(g_rotX), sx = sin(g_rotX);
+    float cy = cos(g_rotY), sy = sin(g_rotY);
+    float aspect = (float)g_w / (float)g_h;
+
+    float mvp[16] = {
+        cy * g_scale / aspect, 0,            sy * g_scale, 0,
+        sx * sy,               cx * g_scale, -sx * cy,     0,
+        -sy,                   0,             cy,           0,
+        0,                     0,             0,            1
+    };
+
+    glUniformMatrix4fv(glGetUniformLocation(g_prog, "uMVP"), 1, GL_FALSE, mvp);
+
+    if(g_mesh.vao && !g_mesh.i.empty()){
+        glBindVertexArray(g_mesh.vao);
+        glDrawElements(GL_TRIANGLES, (GLsizei)g_mesh.i.size(), GL_UNSIGNED_INT, 0);
+        glBindVertexArray(0);
+    }
+}
+
+}
