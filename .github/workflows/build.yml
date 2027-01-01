@@ -34,444 +34,307 @@ jobs:
       - name: Generate Android project skeleton
         run: |
           mkdir -p app/src/main/java/com/axiom/studio app/src/main/java/org/axiom app/src/main/cpp app/src/main/res/values
+          cp axiom.cpp app/src/main/cpp/axiom.cpp
 
-          cat > settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-          rootProject.name = "AxiomStudio"
-          include ':app'
-          EOF
+cat > settings.gradle <<'EOF'
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+rootProject.name = "AxiomStudio"
+include ':app'
+EOF
 
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-          }
-          EOF
+cat > build.gradle <<'EOF'
+plugins {
+    id 'com.android.application' version '8.2.2' apply false
+}
+EOF
 
-          cat > gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx2048m
-          android.useAndroidX=true
-          android.enableJetifier=true
-          EOF
+cat > gradle.properties <<'EOF'
+org.gradle.jvmargs=-Xmx2048m
+android.useAndroidX=true
+android.enableJetifier=true
+EOF
 
-          cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
-          android {
-              namespace 'com.axiom.studio'
-              compileSdk 34
-              ndkVersion "26.1.10909125"
-              defaultConfig {
-                  applicationId "com.axiom.studio"
-                  minSdk 26
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-                  ndk { abiFilters 'arm64-v8a' }
-                  externalNativeBuild {
-                      cmake {
-                          cppFlags "-std=c++20 -O2"
-                          arguments "-DANDROID_STL=c++_shared"
-                      }
-                  }
-              }
-              externalNativeBuild {
-                  cmake {
-                      path "src/main/cpp/CMakeLists.txt"
-                      version "3.22.1"
-                  }
-              }
-              buildTypes { release { minifyEnabled false } }
-          }
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'com.google.android.material:material:1.11.0'
-          }
-          EOF
+cat > app/build.gradle <<'EOF'
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.axiom.studio'
+    compileSdk 34
+    ndkVersion "26.1.10909125"
+    defaultConfig {
+        applicationId "com.axiom.studio"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++20 -O2"
+                arguments "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+    buildTypes { release { minifyEnabled false } }
+}
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+}
+EOF
 
-          cat > app/src/main/res/values/styles.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="Theme.Axiom" parent="Theme.Material3.Dark.NoActionBar">
-                  <item name="android:windowBackground">#0A0A12</item>
-                  <item name="android:statusBarColor">#12121F</item>
-              </style>
-          </resources>
-          EOF
+cat > app/src/main/res/values/styles.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Axiom" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#0A0A12</item>
+        <item name="android:statusBarColor">#12121F</item>
+    </style>
+</resources>
+EOF
 
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-              <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
-              <application
-                  android:allowBackup="true"
-                  android:label="Axiom Studio"
-                  android:theme="@style/Theme.Axiom"
-                  android:usesCleartextTraffic="true">
-                  <activity android:name=".MainActivity"
-                            android:exported="true"
-                            android:configChanges="orientation|screenSize|keyboardHidden"
-                            android:screenOrientation="portrait">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+cat > app/src/main/AndroidManifest.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+    <application
+        android:allowBackup="true"
+        android:label="Axiom Studio"
+        android:theme="@style/Theme.Axiom"
+        android:usesCleartextTraffic="true">
+        <activity android:name=".MainActivity"
+                  android:exported="true"
+                  android:configChanges="orientation|screenSize|keyboardHidden"
+                  android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+EOF
 
-          cat > app/src/main/java/org/axiom/NativeGL.java <<'EOF'
-          package org.axiom;
-          public class NativeGL {
-              static { System.loadLibrary("axiom_native"); }
-              public static native void onSurfaceCreated();
-              public static native void onSurfaceChanged(int w, int h);
-              public static native void onDrawFrame();
-          }
-          EOF
+cat > app/src/main/java/org/axiom/NativeGL.java <<'EOF'
+package org.axiom;
+public class NativeGL {
+    static { System.loadLibrary("axiom_native"); }
+    public static native void onSurfaceCreated();
+    public static native void onSurfaceChanged(int w, int h);
+    public static native void onDrawFrame();
+}
+EOF
 
-          cat > app/src/main/java/com/axiom/studio/MainActivity.java <<'EOF'
-          package com.axiom.studio;
+cat > app/src/main/java/com/axiom/studio/MainActivity.java <<'EOF'
+package com.axiom.studio;
 
-          import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.content.Intent;
-          import android.database.Cursor;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.net.Uri;
-          import android.opengl.GLSurfaceView;
-          import android.os.Bundle;
-          import android.provider.OpenableColumns;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.ViewGroup;
-          import android.widget.*;
-          import java.io.*;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.opengl.GLSurfaceView;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.*;
+import java.io.*;
 
-          public class MainActivity extends Activity {
-              static { System.loadLibrary("axiom_native"); }
-              public static native void nativeInit();
-              public static native void nativeSetApk(String path);
-              public static native String nativeDisasm(int offset, int count);
-              public static native void nativeApplyPatch(int offset, int newByte);
-              public static native String nativeGetSymbols();
-              public static native void nativeSetMode(int mode);
-              public static native void nativeRotate(float dx, float dy);
-              public static native void nativeScale(float s);
+public class MainActivity extends Activity {
+    static { System.loadLibrary("axiom_native"); }
+    public static native void nativeInit();
+    public static native void nativeSetApk(String path);
+    public static native String nativeDisasm(int offset, int count);
+    public static native void nativeApplyPatch(int offset, int newByte);
+    public static native String nativeGetSymbols();
+    public static native void nativeSetMode(int mode);
+    public static native void nativeRotate(float dx, float dy);
+    public static native void nativeScale(float s);
 
-              private GLSurfaceView glView;
-              private LinearLayout projectList;
-              private TextView codeView;
-              private ScrollView codeScroller;
-              private LinearLayout sidePanel;
-              private TextView statusText;
-              private String currentApk = "";
-              private boolean is2D = false;
-              private boolean sideOpen = true;
+    private GLSurfaceView glView;
+    private LinearLayout projectList;
+    private TextView codeView;
+    private ScrollView codeScroller;
+    private LinearLayout sidePanel;
+    private TextView statusText;
+    private String currentApk = "";
+    private boolean is2D = false;
+    private boolean sideOpen = true;
 
-              @Override protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  nativeInit();
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        nativeInit();
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF0A0A12);
 
-                  FrameLayout root = new FrameLayout(this);
-                  root.setBackgroundColor(0xFF0A0A12);
+        glView = new GLSurfaceView(this);
+        glView.setEGLContextClientVersion(3);
+        glView.setRenderer(new AxiomRenderer());
+        glView.setOnTouchListener(new View.OnTouchListener() {
+            float lastX, lastY; int pointers = 0; float lastDist = 0;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch(e.getActionMasked()){
+                    case MotionEvent.ACTION_DOWN: lastX=e.getX(); lastY=e.getY(); pointers=1; break;
+                    case MotionEvent.ACTION_POINTER_DOWN: pointers=2; lastDist=dist(e); break;
+                    case MotionEvent.ACTION_MOVE:
+                        if(pointers>=2){ float d=dist(e); if(lastDist>0) nativeScale(1.0f+(d-lastDist)/400.0f); lastDist=d; }
+                        else { nativeRotate(e.getX()-lastX, e.getY()-lastY); lastX=e.getX(); lastY=e.getY(); }
+                        break;
+                    case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: pointers=0; break;
+                }
+                return true;
+            }
+            float dist(MotionEvent e){ float dx=e.getX(0)-e.getX(1), dy=e.getY(0)-e.getY(1); return (float)Math.sqrt(dx*dx+dy*dy); }
+        });
+        root.addView(glView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-                  glView = new GLSurfaceView(this);
-                  glView.setEGLContextClientVersion(3);
-                  glView.setRenderer(new AxiomRenderer());
-                  glView.setOnTouchListener(new View.OnTouchListener() {
-                      float lastX, lastY; int pointers = 0; float lastDist = 0;
-                      @Override public boolean onTouch(View v, MotionEvent e) {
-                          switch(e.getActionMasked()){
-                              case MotionEvent.ACTION_DOWN:
-                                  lastX = e.getX(); lastY = e.getY(); pointers = 1; break;
-                              case MotionEvent.ACTION_POINTER_DOWN:
-                                  pointers = 2; lastDist = dist(e); break;
-                              case MotionEvent.ACTION_MOVE:
-                                  if(pointers >= 2){
-                                      float d = dist(e);
-                                      if(lastDist > 0) nativeScale(1.0f + (d - lastDist) / 400.0f);
-                                      lastDist = d;
-                                  } else {
-                                      nativeRotate(e.getX() - lastX, e.getY() - lastY);
-                                      lastX = e.getX(); lastY = e.getY();
-                                  }
-                                  break;
-                              case MotionEvent.ACTION_UP:
-                              case MotionEvent.ACTION_POINTER_UP:
-                                  pointers = 0; break;
-                          }
-                          return true;
-                      }
-                      float dist(MotionEvent e){
-                          float dx = e.getX(0) - e.getX(1), dy = e.getY(0) - e.getY(1);
-                          return (float)Math.sqrt(dx*dx + dy*dy);
-                      }
-                  });
-                  root.addView(glView, new FrameLayout.LayoutParams(
-                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setBackgroundColor(0xEE12121F);
+        topBar.setPadding(12, 24, 12, 12);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-                  LinearLayout topBar = new LinearLayout(this);
-                  topBar.setOrientation(LinearLayout.HORIZONTAL);
-                  topBar.setBackgroundColor(0xEE12121F);
-                  topBar.setPadding(12, 24, 12, 12);
-                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+        Button menuBtn = mkBtn("☰");
+        menuBtn.setOnClickListener(v -> toggleSide());
+        topBar.addView(menuBtn);
 
-                  Button menuBtn = mkBtn("☰");
-                  menuBtn.setOnClickListener(v -> toggleSide());
-                  topBar.addView(menuBtn);
+        statusText = new TextView(this);
+        statusText.setText("AXIOM STUDIO — no apk");
+        statusText.setTextColor(0xFF7CF0C0);
+        statusText.setTextSize(13);
+        statusText.setTypeface(Typeface.MONOSPACE);
+        topBar.addView(statusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                  statusText = new TextView(this);
-                  statusText.setText("AXIOM STUDIO — no apk");
-                  statusText.setTextColor(0xFF7CF0C0);
-                  statusText.setTextSize(13);
-                  statusText.setTypeface(Typeface.MONOSPACE);
-                  statusText.setPadding(16, 0, 0, 0);
-                  topBar.addView(statusText, new LinearLayout.LayoutParams(
-                      0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button modeBtn = mkBtn("2D");
+        modeBtn.setOnClickListener(v -> { is2D=!is2D; nativeSetMode(is2D?1:0); modeBtn.setText(is2D?"3D":"2D"); });
+        topBar.addView(modeBtn);
 
-                  Button modeBtn = mkBtn("2D");
-                  modeBtn.setOnClickListener(v -> {
-                      is2D = !is2D;
-                      nativeSetMode(is2D ? 1 : 0);
-                      modeBtn.setText(is2D ? "3D" : "2D");
-                  });
-                  topBar.addView(modeBtn);
+        FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 120);
+        topLp.gravity = Gravity.TOP;
+        root.addView(topBar, topLp);
 
-                  FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(
-                      FrameLayout.LayoutParams.MATCH_PARENT, 120);
-                  topLp.gravity = Gravity.TOP;
-                  root.addView(topBar, topLp);
+        sidePanel = new LinearLayout(this);
+        sidePanel.setOrientation(LinearLayout.VERTICAL);
+        sidePanel.setBackgroundColor(0xF210101A);
+        sidePanel.setPadding(16, 16, 16, 16);
 
-                  sidePanel = new LinearLayout(this);
-                  sidePanel.setOrientation(LinearLayout.VERTICAL);
-                  sidePanel.setBackgroundColor(0xF210101A);
-                  sidePanel.setPadding(16, 16, 16, 16);
+        TextView title = new TextView(this);
+        title.setText("PROJECTS");
+        title.setTextColor(0xFFFFB347);
+        title.setTextSize(15);
+        sidePanel.addView(title);
 
-                  TextView title = new TextView(this);
-                  title.setText("PROJECTS");
-                  title.setTextColor(0xFFFFB347);
-                  title.setTextSize(15);
-                  title.setTypeface(Typeface.MONOSPACE);
-                  title.setPadding(0, 0, 0, 16);
-                  sidePanel.addView(title);
+        Button importBtn = mkBtn("+ IMPORT APK"); importBtn.setOnClickListener(v -> pickApk()); sidePanel.addView(importBtn);
+        Button disasmBtn = mkBtn("DISASSEMBLE"); disasmBtn.setOnClickListener(v -> showDisasm()); sidePanel.addView(disasmBtn);
+        Button symBtn = mkBtn("SYMBOLS"); symBtn.setOnClickListener(v -> showSymbols()); sidePanel.addView(symBtn);
+        Button patchBtn = mkBtn("PATCH BYTE"); patchBtn.setOnClickListener(v -> showPatchDialog()); sidePanel.addView(patchBtn);
+        Button closeCodeBtn = mkBtn("CLOSE CODE"); closeCodeBtn.setOnClickListener(v -> codeScroller.setVisibility(View.GONE)); sidePanel.addView(closeCodeBtn);
 
-                  Button importBtn = mkBtn("+ IMPORT APK");
-                  importBtn.setOnClickListener(v -> pickApk());
-                  sidePanel.addView(importBtn);
+        ScrollView projScroll = new ScrollView(this);
+        projectList = new LinearLayout(this);
+        projectList.setOrientation(LinearLayout.VERTICAL);
+        projScroll.addView(projectList);
+        sidePanel.addView(projScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-                  Button disasmBtn = mkBtn("DISASSEMBLE");
-                  disasmBtn.setOnClickListener(v -> showDisasm());
-                  sidePanel.addView(disasmBtn);
+        FrameLayout.LayoutParams sideLp = new FrameLayout.LayoutParams(520, FrameLayout.LayoutParams.MATCH_PARENT);
+        sideLp.gravity = Gravity.START; sideLp.topMargin = 130;
+        root.addView(sidePanel, sideLp);
 
-                  Button symBtn = mkBtn("SYMBOLS");
-                  symBtn.setOnClickListener(v -> showSymbols());
-                  sidePanel.addView(symBtn);
+        codeScroller = new ScrollView(this);
+        codeView = new TextView(this);
+        codeView.setTextSize(11); codeView.setTextColor(0xFFC8FFC8);
+        codeView.setTypeface(Typeface.MONOSPACE); codeView.setBackgroundColor(0xF008080F);
+        codeScroller.addView(codeView); codeScroller.setVisibility(View.GONE);
+        FrameLayout.LayoutParams codeLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        codeLp.topMargin = 130; codeLp.leftMargin = 520;
+        root.addView(codeScroller, codeLp);
+        setContentView(root);
+    }
 
-                  Button patchBtn = mkBtn("PATCH BYTE");
-                  patchBtn.setOnClickListener(v -> showPatchDialog());
-                  sidePanel.addView(patchBtn);
+    private Button mkBtn(String label){
+        Button b = new Button(this);
+        b.setText(label); b.setAllCaps(false); b.setTextColor(0xFFFFFFFF);
+        b.setBackgroundColor(0xFF252540); b.setTextSize(12); b.setTypeface(Typeface.MONOSPACE);
+        b.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 100));
+        return b;
+    }
+    private void toggleSide(){ sideOpen=!sideOpen; sidePanel.setVisibility(sideOpen?View.VISIBLE:View.GONE); }
+    private void pickApk(){ Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,4201); }
 
-                  Button closeCodeBtn = mkBtn("CLOSE CODE");
-                  closeCodeBtn.setOnClickListener(v -> codeScroller.setVisibility(View.GONE));
-                  sidePanel.addView(closeCodeBtn);
+    @Override protected void onActivityResult(int req, int res, Intent data){
+        super.onActivityResult(req,res,data);
+        if(req==4201 && res==RESULT_OK && data!=null){
+            Uri uri=data.getData(); String name="imported.apk";
+            try(Cursor c=getContentResolver().query(uri,null,null,null,null)){ if(c!=null&&c.moveToFirst()){ int idx=c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if(idx>=0) name=c.getString(idx); } }
+            final String finalName=name;
+            final File out=new File(getFilesDir(), finalName);
+            try(InputStream in=getContentResolver().openInputStream(uri); FileOutputStream fos=new FileOutputStream(out)){
+                byte[] buf=new byte[65536]; int n; while((n=in.read(buf))>0) fos.write(buf,0,n);
+            } catch(Exception e){ e.printStackTrace(); }
+            currentApk=out.getAbsolutePath(); nativeSetApk(currentApk);
+            LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+            TextView tv=new TextView(this); tv.setText("● "+finalName+"\n  "+out.length()+" bytes"); tv.setTextColor(Color.WHITE);
+            row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button openBtn=mkBtn("OPEN"); openBtn.setLayoutParams(new LinearLayout.LayoutParams(140,90));
+            openBtn.setOnClickListener(v->{ currentApk=out.getAbsolutePath(); nativeSetApk(currentApk); statusText.setText("AXIOM — "+finalName); });
+            row.addView(openBtn);
+            projectList.addView(row); statusText.setText("AXIOM — "+finalName);
+        }
+    }
+    private void showDisasm(){ if(currentApk.isEmpty()) return; codeView.setText(nativeDisasm(0,400)); codeScroller.setVisibility(View.VISIBLE); }
+    private void showSymbols(){ if(currentApk.isEmpty()) return; codeView.setText(nativeGetSymbols()); codeScroller.setVisibility(View.VISIBLE); }
+    private void showPatchDialog(){
+        if(currentApk.isEmpty()) return;
+        LinearLayout ll=new LinearLayout(this); ll.setOrientation(LinearLayout.VERTICAL);
+        EditText offEt=new EditText(this); offEt.setHint("Offset hex"); ll.addView(offEt);
+        EditText valEt=new EditText(this); valEt.setHint("Byte hex"); ll.addView(valEt);
+        new AlertDialog.Builder(this).setTitle("Patch").setView(ll)
+            .setPositiveButton("APPLY",(d,w)->{ try{ nativeApplyPatch(Integer.parseInt(offEt.getText().toString().trim(),16), Integer.parseInt(valEt.getText().toString().trim(),16)); }catch(Exception e){} })
+            .setNegativeButton("CANCEL",null).show();
+    }
+    class AxiomRenderer implements GLSurfaceView.Renderer {
+        public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 g, javax.microedition.khronos.egl.EGLConfig c){ org.axiom.NativeGL.onSurfaceCreated(); }
+        public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 g, int w, int h){ org.axiom.NativeGL.onSurfaceChanged(w,h); }
+        public void onDrawFrame(javax.microedition.khronos.opengles.GL10 g){ org.axiom.NativeGL.onDrawFrame(); }
+    }
+}
+EOF
 
-                  ScrollView projScroll = new ScrollView(this);
-                  projectList = new LinearLayout(this);
-                  projectList.setOrientation(LinearLayout.VERTICAL);
-                  projScroll.addView(projectList);
-                  sidePanel.addView(projScroll, new LinearLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+cat > app/src/main/cpp/CMakeLists.txt <<'EOF'
+cmake_minimum_required(VERSION 3.22.1)
+project(axiom_native CXX C)
 
-                  FrameLayout.LayoutParams sideLp = new FrameLayout.LayoutParams(
-                      520, FrameLayout.LayoutParams.MATCH_PARENT);
-                  sideLp.gravity = Gravity.START;
-                  sideLp.topMargin = 130;
-                  root.addView(sidePanel, sideLp);
+add_library(axiom_native SHARED axiom.cpp)
+target_compile_features(axiom_native PRIVATE cxx_std_20)
+target_compile_options(axiom_native PRIVATE -O2 -Wno-unused-variable)
 
-                  codeScroller = new ScrollView(this);
-                  codeView = new TextView(this);
-                  codeView.setTextSize(11);
-                  codeView.setTextColor(0xFFC8FFC8);
-                  codeView.setTypeface(Typeface.MONOSPACE);
-                  codeView.setPadding(24, 24, 24, 24);
-                  codeView.setBackgroundColor(0xF008080F);
-                  codeScroller.addView(codeView);
-                  codeScroller.setVisibility(View.GONE);
+find_library(EGL_LIB EGL)
+find_library(GLES3_LIB GLESv3)
+find_library(LOG_LIB log)
+find_library(ANDROID_LIB android)
 
-                  FrameLayout.LayoutParams codeLp = new FrameLayout.LayoutParams(
-                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-                  codeLp.topMargin = 130;
-                  codeLp.leftMargin = 520;
-                  root.addView(codeScroller, codeLp);
-
-                  setContentView(root);
-              }
-
-              private Button mkBtn(String label){
-                  Button b = new Button(this);
-                  b.setText(label);
-                  b.setAllCaps(false);
-                  b.setTextColor(0xFFFFFFFF);
-                  b.setBackgroundColor(0xFF252540);
-                  b.setTextSize(12);
-                  b.setTypeface(Typeface.MONOSPACE);
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, 100);
-                  lp.setMargins(0, 4, 0, 4);
-                  b.setLayoutParams(lp);
-                  return b;
-              }
-
-              private void toggleSide(){
-                  sideOpen = !sideOpen;
-                  sidePanel.setVisibility(sideOpen ? View.VISIBLE : View.GONE);
-              }
-
-              private void pickApk(){
-                  Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                  i.addCategory(Intent.CATEGORY_OPENABLE);
-                  i.setType("*/*");
-                  startActivityForResult(i, 4201);
-              }
-
-              @Override protected void onActivityResult(int req, int res, Intent data){
-                  super.onActivityResult(req, res, data);
-                  if(req == 4201 && res == RESULT_OK && data != null){
-                      Uri uri = data.getData();
-                      String name = "imported.apk";
-                      try(Cursor c = getContentResolver().query(uri, null, null, null, null)){
-                          if(c != null && c.moveToFirst()){
-                              int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                              if(idx >= 0) name = c.getString(idx);
-                          }
-                      }
-                      final String finalName = name;
-                      final File out = new File(getFilesDir(), finalName);
-                      try(InputStream in = getContentResolver().openInputStream(uri);
-                          FileOutputStream fos = new FileOutputStream(out)){
-                          byte[] buf = new byte[65536]; int n;
-                          while((n = in.read(buf)) > 0) fos.write(buf, 0, n);
-                      } catch(Exception e){ e.printStackTrace(); }
-
-                      currentApk = out.getAbsolutePath();
-                      nativeSetApk(currentApk);
-
-                      LinearLayout row = new LinearLayout(this);
-                      row.setOrientation(LinearLayout.HORIZONTAL);
-                      row.setPadding(8, 8, 8, 8);
-
-                      TextView tv = new TextView(this);
-                      tv.setText("● " + finalName + "\n  " + out.length() + " bytes");
-                      tv.setTextColor(0xFFFFFFFF);
-                      tv.setTextSize(12);
-                      tv.setTypeface(Typeface.MONOSPACE);
-                      row.addView(tv, new LinearLayout.LayoutParams(
-                          0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                      Button openBtn = mkBtn("OPEN");
-                      openBtn.setLayoutParams(new LinearLayout.LayoutParams(140, 90));
-                      openBtn.setOnClickListener(v -> {
-                          currentApk = out.getAbsolutePath();
-                          nativeSetApk(currentApk);
-                          statusText.setText("AXIOM STUDIO — " + finalName);
-                      });
-                      row.addView(openBtn);
-
-                      projectList.addView(row);
-                      statusText.setText("AXIOM STUDIO — " + finalName);
-                  }
-              }
-
-              private void showDisasm(){
-                  if(currentApk.isEmpty()){ toast("Import an APK first, boss man"); return; }
-                  codeView.setText(nativeDisasm(0, 400));
-                  codeScroller.setVisibility(View.VISIBLE);
-              }
-
-              private void showSymbols(){
-                  if(currentApk.isEmpty()){ toast("Import an APK first, boss man"); return; }
-                  codeView.setText(nativeGetSymbols());
-                  codeScroller.setVisibility(View.VISIBLE);
-              }
-
-              private void showPatchDialog(){
-                  if(currentApk.isEmpty()){ toast("Import an APK first, boss man"); return; }
-                  LinearLayout ll = new LinearLayout(this);
-                  ll.setOrientation(LinearLayout.VERTICAL);
-                  ll.setPadding(40, 40, 40, 40);
-
-                  EditText offEt = new EditText(this);
-                  offEt.setHint("Offset (hex, e.g. 1A00)");
-                  offEt.setTextColor(Color.WHITE);
-                  ll.addView(offEt);
-
-                  EditText valEt = new EditText(this);
-                  valEt.setHint("New byte (hex, e.g. FF)");
-                  valEt.setTextColor(Color.WHITE);
-                  ll.addView(valEt);
-
-                  new AlertDialog.Builder(this)
-                      .setTitle("Patch .so byte")
-                      .setView(ll)
-                      .setPositiveButton("APPLY", (d, w) -> {
-                          try {
-                              int off = Integer.parseInt(offEt.getText().toString().trim(), 16);
-                              int val = Integer.parseInt(valEt.getText().toString().trim(), 16);
-                              nativeApplyPatch(off, val);
-                              toast("Patched 0x" + Integer.toHexString(off));
-                          } catch(Exception e){ toast("Bad hex"); }
-                      })
-                      .setNegativeButton("CANCEL", null)
-                      .show();
-              }
-
-              private void toast(String m){ Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
-
-              class AxiomRenderer implements GLSurfaceView.Renderer {
-                  public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,
-                                               javax.microedition.khronos.egl.EGLConfig c){
-                      org.axiom.NativeGL.onSurfaceCreated();
-                  }
-                  public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl,
-                                               int w, int h){
-                      org.axiom.NativeGL.onSurfaceChanged(w, h);
-                  }
-                  public void onDrawFrame(javax.microedition.khronos.opengles.GL10 gl){
-                      org.axiom.NativeGL.onDrawFrame();
-                  }
-              }
-          }
-          EOF
-
-          # CMakeLists trỏ thẳng ra axiom.cpp ở root repo (../../../ = lên 3 cấp từ app/src/main/cpp)
-          cat > app/src/main/cpp/CMakeLists.txt <<'EOF'
-          cmake_minimum_required(VERSION 3.22.1)
-          project(axiom_native CXX C)
-
-          add_library(axiom_native SHARED ../../../axiom.cpp)
-          target_include_directories(axiom_native PRIVATE ../../../)
-          target_compile_features(axiom_native PRIVATE cxx_std_20)
-          target_compile_options(axiom_native PRIVATE -Wall -Wextra -O2)
-
-          find_library(EGL_LIB EGL)
-          find_library(GLES3_LIB GLESv3)
-          find_library(LOG_LIB log)
-          find_library(ANDROID_LIB android)
-
-          target_link_libraries(axiom_native
-              ${EGL_LIB} ${GLES3_LIB} ${LOG_LIB} ${ANDROID_LIB} z)
-          EOF
+target_link_libraries(axiom_native
+    ${EGL_LIB} ${GLES3_LIB} ${LOG_LIB} ${ANDROID_LIB} z)
+EOF
 
       - name: Build APK
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip
           unzip -q gradle-8.4-bin.zip -d /opt/gradle
-          /opt/gradle/gradle-8.4/bin/gradle assembleDebug --no-daemon --stacktrace
+          /opt/gradle/gradle-8.4/bin/gradle assembleDebug --no-daemon --console=plain || (find app/.cxx -name "*.log" -o -name "*.txt" | xargs cat 2>/dev/null | tail -n 100; exit 1)
 
       - uses: actions/upload-artifact@v4
         with:
