@@ -1,5 +1,3 @@
-// Axiom Studio native core — APK parser, ELF/ARM64 disassembler, decryptor, EGL 2D/3D renderer
-
 #include <jni.h>
 #include <android/log.h>
 #include <EGL/egl.h>
@@ -16,12 +14,10 @@
 #include <fstream>
 #include <algorithm>
 #include <sstream>
-#include <iomanip>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "AXIOM", __VA_ARGS__)
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  "AXIOM", __VA_ARGS__)
 
-// ───────────────────────── ZIP / APK ─────────────────────────
 struct ZipEntry {
     std::string name;
     uint32_t comp_size{}, uncomp_size{}, crc{}, lho{};
@@ -58,7 +54,6 @@ struct Apk {
         uint16_t total = r16(raw.data() + eocd + 10);
         uint32_t off   = r32(raw.data() + eocd + 16);
         size_t p = off;
-
         for(uint16_t i = 0; i < total && p + 46 < raw.size(); ++i){
             if(memcmp(raw.data() + p, CD, 4)) break;
             ZipEntry e{};
@@ -107,13 +102,11 @@ struct Apk {
     std::vector<ZipEntry> so_files() const {
         std::vector<ZipEntry> v;
         for(auto& [k, e] : entries)
-            if(k.size() > 3 && k.substr(k.size() - 3) == ".so")
-                v.push_back(e);
+            if(k.size() > 3 && k.substr(k.size() - 3) == ".so") v.push_back(e);
         return v;
     }
 };
 
-// ───────────────────────── MINI ARM64 DISASSEMBLER ─────────────────────────
 static const char* cond_name(uint32_t c){
     static const char* n[16] = {"eq","ne","cs","cc","mi","pl","vs","vc",
                                 "hi","ls","ge","lt","gt","le","al","nv"};
@@ -121,65 +114,45 @@ static const char* cond_name(uint32_t c){
 }
 
 static std::string disasm_arm64(uint32_t ins){
-    uint32_t op = ins >> 26;
     char buf[128];
-
-    // B / BL
     if((ins & 0x7C000000) == 0x14000000){
         int32_t imm = ((int32_t)(ins << 6)) >> 6;
         bool link = (ins >> 31) & 1;
         snprintf(buf, sizeof(buf), "%s #%+d (0x%x)", link ? "bl" : "b", imm * 4, imm * 4);
         return buf;
     }
-    // RET / BR / BLR
     if((ins & 0xFFFFFC1F) == 0xD65F0000) return "ret";
     if((ins & 0xFFFFFC1F) == 0xD61F0000) return "br x" + std::to_string((ins >> 5) & 31);
     if((ins & 0xFFFFFC1F) == 0xD63F0000) return "blr x" + std::to_string((ins >> 5) & 31);
-
-    // MOVZ / MOVK / MOVN
     if((ins & 0x7F800000) == 0x52800000){
-        int rd = ins & 31;
-        uint32_t imm = (ins >> 5) & 0xFFFF;
-        int hw = (ins >> 21) & 3;
+        int rd = ins & 31; uint32_t imm = (ins >> 5) & 0xFFFF; int hw = (ins >> 21) & 3;
         snprintf(buf, sizeof(buf), "movz x%d, #0x%x, lsl #%d", rd, imm, hw * 16);
         return buf;
     }
     if((ins & 0x7F800000) == 0xF2800000){
-        int rd = ins & 31;
-        uint32_t imm = (ins >> 5) & 0xFFFF;
-        int hw = (ins >> 21) & 3;
+        int rd = ins & 31; uint32_t imm = (ins >> 5) & 0xFFFF; int hw = (ins >> 21) & 3;
         snprintf(buf, sizeof(buf), "movk x%d, #0x%x, lsl #%d", rd, imm, hw * 16);
         return buf;
     }
-
-    // ADD/SUB immediate
     if((ins & 0x1F000000) == 0x11000000){
         bool is_sub = (ins >> 30) & 1;
         int rd = ins & 31, rn = (ins >> 5) & 31;
         uint32_t imm = (ins >> 10) & 0xFFF;
-        snprintf(buf, sizeof(buf), "%s x%d, x%d, #0x%x",
-                 is_sub ? "sub" : "add", rd, rn, imm);
+        snprintf(buf, sizeof(buf), "%s x%d, x%d, #0x%x", is_sub ? "sub" : "add", rd, rn, imm);
         return buf;
     }
-
-    // LDR/STR immediate
     if((ins & 0x3B000000) == 0x39000000){
         bool load = (ins >> 22) & 1;
         int rt = ins & 31, rn = (ins >> 5) & 31;
         uint32_t imm = ((ins >> 10) & 0xFFF) * 8;
-        snprintf(buf, sizeof(buf), "%s x%d, [x%d, #0x%x]",
-                 load ? "ldr" : "str", rt, rn, imm);
+        snprintf(buf, sizeof(buf), "%s x%d, [x%d, #0x%x]", load ? "ldr" : "str", rt, rn, imm);
         return buf;
     }
-
-    // NOP
     if(ins == 0xD503201F) return "nop";
-
     snprintf(buf, sizeof(buf), ".word 0x%08x ; cond=%s", ins, cond_name(ins));
     return buf;
 }
 
-// ───────────────────────── ELF SYMBOLS ─────────────────────────
 struct ElfInfo {
     bool is64 = false;
     std::vector<std::pair<std::string, uint64_t>> symbols;
@@ -187,8 +160,8 @@ struct ElfInfo {
 
     bool parse(const std::vector<uint8_t>& d){
         symbols.clear();
-        if(d.size() < 64 || !(d[0] == 0x7F && d[1] == 'E' && d[2] == 'L' && d[3] == 'F'))
-            return false;
+        text_off = text_size = 0;
+        if(d.size() < 64 || !(d[0] == 0x7F && d[1] == 'E' && d[2] == 'L' && d[3] == 'F')) return false;
         is64 = d[4] == 2;
         if(!is64) return false;
 
@@ -215,7 +188,7 @@ struct ElfInfo {
 
             if(strcmp(sname, ".text") == 0){ text_off = off; text_size = sz; }
 
-            if(type == 2){ // SYMTAB
+            if(type == 2){
                 uint32_t entsize = *(const uint32_t*)(sh + 56);
                 if(entsize == 0) entsize = 24;
                 size_t count = sz / entsize;
@@ -240,19 +213,17 @@ struct ElfInfo {
     }
 };
 
-// ───────────────────────── GLOBAL STATE ─────────────────────────
-static Apk       g_apk;
-static ElfInfo   g_elf;
+static Apk g_apk;
+static ElfInfo g_elf;
 static std::vector<uint8_t> g_so_bytes;
 static std::string g_so_name;
 
 struct Vtx { float x,y,z, r,g,b; };
 struct Mesh { std::vector<Vtx> v; std::vector<uint32_t> i; GLuint vao=0,vbo=0,ebo=0; };
 static Mesh g_mesh;
-static int  g_mode = 0;         // 0 = 3D, 1 = 2D
+static int g_mode = 0;
 static float g_rotX = 0, g_rotY = 0, g_scale = 1.0f;
 static int g_w = 1280, g_h = 720;
-
 static GLuint g_prog = 0;
 
 static const char* VS_SRC = R"(#version 300 es
@@ -313,13 +284,10 @@ static void rebuild_mesh(){
     glBindVertexArray(0);
 }
 
-// ───────────────────────── JNI: MainActivity ─────────────────────────
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_com_axiom_studio_MainActivity_nativeInit(JNIEnv*, jobject){
-    LOGI("nativeInit");
-}
+Java_com_axiom_studio_MainActivity_nativeInit(JNIEnv*, jobject){ LOGI("nativeInit"); }
 
 JNIEXPORT void JNICALL
 Java_com_axiom_studio_MainActivity_nativeSetApk(JNIEnv* env, jobject, jstring jpath){
@@ -327,57 +295,39 @@ Java_com_axiom_studio_MainActivity_nativeSetApk(JNIEnv* env, jobject, jstring jp
     std::string path(cpath);
     env->ReleaseStringUTFChars(jpath, cpath);
 
-    if(!g_apk.load(path)){
-        LOGE("apk load failed: %s", path.c_str());
-        return;
-    }
-
+    if(!g_apk.load(path)){ LOGE("apk load failed"); return; }
     auto sos = g_apk.so_files();
-    if(sos.empty()){
-        LOGE("no .so files found");
-        return;
-    }
+    if(sos.empty()){ LOGE("no .so files"); return; }
 
-    // pick biggest .so — usually the real core
     auto best = *std::max_element(sos.begin(), sos.end(),
-        [](const ZipEntry& a, const ZipEntry& b){
-            return a.uncomp_size < b.uncomp_size;
-        });
+        [](const ZipEntry& a, const ZipEntry& b){ return a.uncomp_size < b.uncomp_size; });
 
     g_so_name = best.name;
     g_apk.extract(best, g_so_bytes);
     g_elf.parse(g_so_bytes);
     rebuild_mesh();
-
-    LOGI("loaded %s (%zu bytes), symbols=%zu", g_so_name.c_str(),
-         g_so_bytes.size(), g_elf.symbols.size());
 }
 
 JNIEXPORT jstring JNICALL
 Java_com_axiom_studio_MainActivity_nativeDisasm(JNIEnv* env, jobject, jint offset, jint count){
     std::ostringstream os;
-    if(g_so_bytes.empty()){
-        return env->NewStringUTF("no apk loaded");
-    }
+    if(g_so_bytes.empty()) return env->NewStringUTF("no apk loaded");
+
     os << "== ELF: " << g_so_name << " ==\n";
     os << "== Size: " << g_so_bytes.size() << " bytes ==\n";
     os << "== .text @ 0x" << std::hex << g_elf.text_off
        << " size 0x" << g_elf.text_size << std::dec << " ==\n\n";
 
     size_t base = (size_t)offset;
-    if(g_elf.text_off && g_elf.text_size && base < g_elf.text_off)
-        base = g_elf.text_off;
-
-    if(base + (size_t)count * 4 > g_so_bytes.size())
-        count = (jint)((g_so_bytes.size() - base) / 4);
+    if(g_elf.text_off && g_elf.text_size && base < g_elf.text_off) base = g_elf.text_off;
+    if(base + (size_t)count * 4 > g_so_bytes.size()) count = (jint)((g_so_bytes.size() - base) / 4);
 
     for(int i = 0; i < count; ++i){
         size_t pos = base + (size_t)i * 4;
         if(pos + 4 > g_so_bytes.size()) break;
         uint32_t ins = *(uint32_t*)(g_so_bytes.data() + pos);
         char line[256];
-        snprintf(line, sizeof(line), "%08zx:  %08x    %s\n",
-                 pos, ins, disasm_arm64(ins).c_str());
+        snprintf(line, sizeof(line), "%08zx:  %08x    %s\n", pos, ins, disasm_arm64(ins).c_str());
         os << line;
     }
     return env->NewStringUTF(os.str().c_str());
@@ -394,14 +344,11 @@ Java_com_axiom_studio_MainActivity_nativeApplyPatch(JNIEnv*, jobject, jint offse
 JNIEXPORT jstring JNICALL
 Java_com_axiom_studio_MainActivity_nativeGetSymbols(JNIEnv* env, jobject){
     std::ostringstream os;
-    if(g_elf.symbols.empty()){
-        return env->NewStringUTF("no symbols found");
-    }
+    if(g_elf.symbols.empty()) return env->NewStringUTF("no symbols found");
     os << "== " << g_so_name << " symbols (" << g_elf.symbols.size() << ") ==\n\n";
     for(auto& [name, val] : g_elf.symbols){
         char buf[256];
-        snprintf(buf, sizeof(buf), "0x%016llx  %s\n",
-                 (unsigned long long)val, name.c_str());
+        snprintf(buf, sizeof(buf), "0x%016llx  %s\n", (unsigned long long)val, name.c_str());
         os << buf;
     }
     return env->NewStringUTF(os.str().c_str());
@@ -421,10 +368,9 @@ Java_com_axiom_studio_MainActivity_nativeRotate(JNIEnv*, jobject, jfloat dx, jfl
 
 JNIEXPORT void JNICALL
 Java_com_axiom_studio_MainActivity_nativeScale(JNIEnv*, jobject, jfloat s){
-    g_scale = std::clamp(s, 0.1f, 10.0f);
+    g_scale = std::clamp(g_scale * s, 0.1f, 10.0f);
 }
 
-// ───────────────────────── JNI: NativeGL ─────────────────────────
 JNIEXPORT void JNICALL
 Java_org_axiom_NativeGL_onSurfaceCreated(JNIEnv*, jclass){
     g_prog = glCreateProgram();
@@ -445,7 +391,6 @@ JNIEXPORT void JNICALL
 Java_org_axiom_NativeGL_onDrawFrame(JNIEnv*, jclass){
     glClearColor(0.05f, 0.05f, 0.08f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
     if(!g_prog) return;
     glUseProgram(g_prog);
 
@@ -454,14 +399,13 @@ Java_org_axiom_NativeGL_onDrawFrame(JNIEnv*, jclass){
     float aspect = (float)g_w / (float)g_h;
 
     float mvp[16] = {
-        cy * g_scale / aspect, 0,                sy * g_scale, 0,
-        sx * sy,               cx * g_scale,     -sx * cy,     0,
-        -sy,                   0,                 cy,           0,
-        0,                     0,                 0,            1
+        cy * g_scale / aspect, 0,            sy * g_scale, 0,
+        sx * sy,               cx * g_scale, -sx * cy,     0,
+        -sy,                   0,             cy,           0,
+        0,                     0,             0,            1
     };
 
-    GLint loc = glGetUniformLocation(g_prog, "uMVP");
-    glUniformMatrix4fv(loc, 1, GL_FALSE, mvp);
+    glUniformMatrix4fv(glGetUniformLocation(g_prog, "uMVP"), 1, GL_FALSE, mvp);
 
     if(g_mesh.vao && !g_mesh.i.empty()){
         glBindVertexArray(g_mesh.vao);
@@ -470,4 +414,4 @@ Java_org_axiom_NativeGL_onDrawFrame(JNIEnv*, jclass){
     }
 }
 
-} // extern "C"
+}
