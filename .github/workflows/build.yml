@@ -1,14 +1,38 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build Axiom APK Tool
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.7" }
-      - run: gradle assembleDebug
+        with:
+          submodules: recursive
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build \
+            libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxi-dev libwayland-dev \
+            libxkbcommon-dev libssl-dev zlib1g-dev unzip
+
+      - name: Clone deps
+        run: |
+          git clone --depth 1 https://github.com/glfw/glfw.git third_party/glfw
+          git clone --depth 1 https://github.com/Dav1dde/glad.git third_party/glad
+          git clone --depth 1 --branch v1.91.0 https://github.com/ocornut/imgui.git third_party/imgui
+
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel $(nproc)
+
       - uses: actions/upload-artifact@v4
-        with: { name: gugo-apk, path: app/build/outputs/apk/debug/*.apk }
+        with:
+          name: axiom-apk-tool
+          path: build/axiom_viewer
