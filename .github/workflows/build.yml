@@ -17,7 +17,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept licenses & Install NDK, Platform, Build-Tools
+      - name: Accept licenses & Install NDK, Platform, Build-Tools, CMake
         run: |
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
           export ANDROID_HOME=$ANDROID_SDK_ROOT
@@ -25,7 +25,8 @@ jobs:
           $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager \
             "ndk;26.1.10909125" \
             "platforms;android-34" \
-            "build-tools;34.0.0"
+            "build-tools;34.0.0" \
+            "cmake;3.22.1"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> $GITHUB_ENV
@@ -447,11 +448,13 @@ jobs:
           }
           EOF
 
+          # CMakeLists trỏ thẳng ra axiom.cpp ở root repo (../../../ = lên 3 cấp từ app/src/main/cpp)
           cat > app/src/main/cpp/CMakeLists.txt <<'EOF'
           cmake_minimum_required(VERSION 3.22.1)
           project(axiom_native CXX C)
 
-          add_library(axiom_native SHARED axiom.cpp)
+          add_library(axiom_native SHARED ../../../axiom.cpp)
+          target_include_directories(axiom_native PRIVATE ../../../)
           target_compile_features(axiom_native PRIVATE cxx_std_20)
           target_compile_options(axiom_native PRIVATE -Wall -Wextra -O2)
 
@@ -468,7 +471,7 @@ jobs:
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip
           unzip -q gradle-8.4-bin.zip -d /opt/gradle
-          /opt/gradle/gradle-8.4/bin/gradle assembleDebug --no-daemon
+          /opt/gradle/gradle-8.4/bin/gradle assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
