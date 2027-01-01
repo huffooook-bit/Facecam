@@ -10,23 +10,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build \
+          sudo apt-get install -y build-essential cmake ninja-build python3 python3-venv \
             libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxrandr-dev \
             libxinerama-dev libxcursor-dev libxi-dev libwayland-dev \
             libxkbcommon-dev libssl-dev zlib1g-dev unzip
 
       - name: Clone deps
         run: |
-          rm -rf third_party && mkdir -p third_party
+          rm -rf third_party
+          mkdir -p third_party
           git clone --depth 1 https://github.com/glfw/glfw.git third_party/glfw
-          git clone --depth 1 https://github.com/Dav1dde/glad.git third_party/glad
           git clone --depth 1 --branch v1.91.0 https://github.com/ocornut/imgui.git third_party/imgui
+
+      - name: Generate glad (GL 3.3 core)
+        run: |
+          python3 -m venv /tmp/gladenv
+          /tmp/gladenv/bin/pip install --quiet glad2
+          /tmp/gladenv/bin/glad --api gl:core=3.3 --out-path third_party/glad_gen c
 
       - name: Write CMakeLists.txt
         run: |
@@ -46,8 +50,8 @@ jobs:
           set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
           add_subdirectory(third_party/glfw)
 
-          add_library(glad STATIC third_party/glad/src/gl.c)
-          target_include_directories(glad PUBLIC third_party/glad/include)
+          add_library(glad STATIC third_party/glad_gen/src/gl.c)
+          target_include_directories(glad PUBLIC third_party/glad_gen/include)
 
           add_library(imgui STATIC
               third_party/imgui/imgui.cpp
